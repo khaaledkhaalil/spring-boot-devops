@@ -1,0 +1,49 @@
+// Chapitre 4 - Atelier 4 : Pipeline Jenkins + SonarQube
+// Job "Pipeline-SonarQube" (Definition = Pipeline script)
+pipeline {
+    agent any
+
+    stages {
+        stage('GIT') {
+            steps {
+                git branch: 'main', url: 'https://github.com/khaaledkhaalil/spring-boot-devops.git'
+            }
+        }
+        stage('Build') {
+            steps {
+                sh 'mvn -B clean compile'
+            }
+        }
+        stage('Tests') {
+            steps {
+                sh 'mvn -B test'
+            }
+            post {
+                always {
+                    junit allowEmptyResults: true, testResults: 'target/surefire-reports/*.xml'
+                }
+            }
+        }
+        stage('SonarQube') {
+            steps {
+                // serveur "SonarQube" déclaré dans Administrer Jenkins > System (token = credential sonar-token)
+                withSonarQubeEnv('SonarQube') {
+                    sh 'mvn -B sonar:sonar'
+                }
+            }
+        }
+        stage('Quality Gate') {
+            steps {
+                timeout(time: 5, unit: 'MINUTES') {
+                    waitForQualityGate abortPipeline: true
+                }
+            }
+        }
+        stage('Package') {
+            steps {
+                sh 'mvn -B package -DskipTests'
+                archiveArtifacts artifacts: 'target/*.jar', fingerprint: true
+            }
+        }
+    }
+}
